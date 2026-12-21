@@ -172,9 +172,11 @@
   .gb-msg{margin:10px 0 12px;line-height:1.55;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
   .gb-foot{display:flex;align-items:center;gap:10px;border-top:2px dotted #ffffff2e;padding-top:10px}
   .gb-date{color:var(--muted);font-size:13px;font-weight:700}
-  .gb-del{margin-left:auto;width:34px;height:34px;border-radius:50%;border:2px dashed #ffffff44;background:#ffffff10;color:var(--muted);font-size:15px;cursor:pointer;display:grid;place-items:center;transition:transform .18s,color .18s,border-color .18s}
-  .gb-del:hover{color:#fff;border-color:#c9184a;transform:scale(1.12) rotate(-4deg)}
   .gb-empty{text-align:center;color:var(--muted);font-weight:700;margin-top:24px}
+  .gb-status{font-weight:700;color:var(--cyan)}
+  .gb-status:empty{display:none}
+  .gb-honey{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+  #gbSubmit:disabled{opacity:.65;cursor:wait;transform:none}
 
   /* Socials ♡ */
   .social-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
@@ -520,7 +522,9 @@
         <span class="gb-color-name" id="gbColorName">Dunkelrot</span>
         <button class="btn" type="button" id="gbSubmit" onclick="addGuestbookEntry()" data-de="Ins Gästebuch schreiben ♡" data-en="Sign the guestbook ♡" style="margin-left:auto">Ins Gästebuch schreiben ♡</button>
       </div>
-      <p class="note" style="margin:0" data-de="Dein Eintrag wird nur lokal in deinem Browser gespeichert und ist nur für dich sichtbar — er wird nicht an einen Server geschickt." data-en="Your entry is only stored locally in your browser and only visible to you — it is not sent to a server.">Dein Eintrag wird nur lokal in deinem Browser gespeichert und ist nur für dich sichtbar — er wird nicht an einen Server geschickt.</p>
+      <p class="note" style="margin:0" data-de="Dein Eintrag ist für alle Besucherinnen und Besucher dieser Seite sichtbar. ♡ Bitte schreib nur, was alle sehen dürfen." data-en="Your entry will be visible to everyone who visits this page. ♡ Please only write what everyone may see.">Dein Eintrag ist für alle Besucherinnen und Besucher dieser Seite sichtbar. ♡ Bitte schreib nur, was alle sehen dürfen.</p>
+      <p class="note gb-status" id="gbStatus" role="status" aria-live="polite" style="margin:0"></p>
+      <div class="gb-honey" aria-hidden="true"><label>Website<input id="gbHoney" type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     </div>
     <div class="gb-grid" id="gbGrid"></div>
     <p class="gb-empty" id="gbEmpty" data-de="Noch keine Einträge — sei die erste Person im Gästebuch! ♡" data-en="No entries yet — be the first person in the guestbook! ♡">Noch keine Einträge — sei die erste Person im Gästebuch! ♡</p>
@@ -784,9 +788,22 @@
   }
   el('tosName').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); signTos(); } });
 
-  /* Gästebuch ♡ (nur lokal im Browser) */
+  /* Gästebuch ♡ (gemeinsam für alle Besucher) */
+  const GB_URL = 'https://ffgnzhcpfcuagslzzfun.supabase.co';
+  const GB_KEY = 'sb_publishable_reRCFJ7kElMWpz73oanDFg_WvD8X1pw';
   const GB_COLORS = ['#c9184a','#22d3ee','#3b82f6','#ff6b9d','#a855f7','#ffffff','#34d399','#facc15','#fb923c','rainbow'];
+  const GB_COLOR_IDS = {
+    '#c9184a':'dark-red', '#22d3ee':'cyan', '#3b82f6':'dark-blue', '#ff6b9d':'pink',
+    '#a855f7':'purple', '#ffffff':'white', '#34d399':'mint', '#facc15':'yellow',
+    '#fb923c':'orange', 'rainbow':'rainbow'
+  };
+  const GB_ID_COLORS = {};
+  Object.keys(GB_COLOR_IDS).forEach(function(hex){ GB_ID_COLORS[GB_COLOR_IDS[hex]] = hex; });
   let gbColor = '#c9184a';
+  let gbEntries = [];
+  let gbState = 'loading'; /* loading | ready | error */
+  let gbStatus = ''; /* '' | thanks | error | wait */
+  let gbSending = false;
   function gbColorName(color){
     const names = {
       '#c9184a': t('Dunkelrot','Dark red'), '#22d3ee':'Cyan', '#3b82f6': t('Dunkelblau','Dark blue'),
@@ -796,12 +813,43 @@
     };
     return names[color] || '';
   }
-  let gbEntries = [];
-  try{
-    const raw = JSON.parse(lsGet('mickaGuestbook') || '[]');
-    if(Array.isArray(raw)) gbEntries = raw.filter(function(e){ return e && typeof e.name==='string' && typeof e.msg==='string'; }).slice(0,60);
-  }catch(e){ gbEntries = []; }
-  function saveGuestbook(){ lsSet('mickaGuestbook', JSON.stringify(gbEntries.slice(0,60))); }
+  function gbResolveColor(stored){
+    if(GB_ID_COLORS[stored]) return GB_ID_COLORS[stored];
+    if(GB_COLORS.indexOf(stored) >= 0) return stored;
+    return '#c9184a';
+  }
+  function gbNormalize(row){
+    return {
+      name: String(row.name || ''),
+      msg: String(row.message || ''),
+      color: gbResolveColor(row.color),
+      ts: Date.parse(row.created_at) || Date.now()
+    };
+  }
+  function gbHeaders(extra){
+    const h = { 'apikey': GB_KEY, 'Authorization': 'Bearer ' + GB_KEY };
+    if(extra) Object.keys(extra).forEach(function(k){ h[k] = extra[k]; });
+    return h;
+  }
+  function loadGuestbook(){
+    gbState = 'loading';
+    renderGuestbook();
+    fetch(GB_URL + '/rest/v1/guestbook?select=name,message,color,created_at&order=created_at.desc&limit=60', {
+      headers: gbHeaders()
+    }).then(function(res){
+      if(!res.ok) throw new Error('load failed');
+      return res.json();
+    }).then(function(rows){
+      gbEntries = (Array.isArray(rows) ? rows : [])
+        .filter(function(r){ return r && typeof r.name === 'string' && typeof r.message === 'string'; })
+        .map(gbNormalize).slice(0, 60);
+      gbState = 'ready';
+      renderGuestbook();
+    }).catch(function(){
+      gbState = 'error';
+      renderGuestbook();
+    });
+  }
   function setGbColor(btn){
     gbColor = btn.dataset.color;
     document.querySelectorAll('.gb-color').forEach(function(b){
@@ -815,11 +863,41 @@
     const m = el('gbMsg'), c = el('gbCount');
     if(m && c) c.textContent = m.value.length + ' / 220';
   }
-  function renderGuestbook(newId){
+  function gbStatusText(){
+    if(gbStatus === 'thanks') return t('Danke für deinen Eintrag! ♡ Er ist jetzt für alle sichtbar.', 'Thank you for your entry! ♡ It is now visible to everyone.');
+    if(gbStatus === 'error') return t('Oh nein, das Eintragen hat gerade nicht geklappt. Versuch es bitte gleich nochmal. ♡', 'Oh no, signing the guestbook did not work just now. Please try again in a moment. ♡');
+    if(gbStatus === 'wait'){
+      const last = parseInt(lsGet('mickaGuestbookLast') || '0', 10) || 0;
+      const secs = Math.max(1, Math.ceil((30000 - (Date.now() - last)) / 1000));
+      return t('Bitte warte noch ' + secs + ' Sekunden, bevor du dich nochmal einträgst. ♡', 'Please wait ' + secs + ' more seconds before signing again. ♡');
+    }
+    return '';
+  }
+  function renderGuestbook(newEntry){
     const grid = el('gbGrid'), empty = el('gbEmpty');
     if(!grid) return;
     grid.textContent = '';
-    if(empty) empty.style.display = gbEntries.length ? 'none' : '';
+    if(empty){
+      if(gbState === 'loading'){
+        empty.style.display = '';
+        empty.textContent = t('Einträge werden geladen … ♡', 'Loading entries … ♡');
+      } else if(gbState === 'error'){
+        empty.style.display = '';
+        empty.textContent = t('Oh nein, die Einträge konnten gerade nicht geladen werden. Lade die Seite bitte einmal neu. ♡', 'Oh no, the entries could not be loaded right now. Please reload the page. ♡');
+      } else if(!gbEntries.length){
+        empty.style.display = '';
+        empty.textContent = t('Noch keine Einträge — sei die erste Person im Gästebuch! ♡', 'No entries yet — be the first person in the guestbook! ♡');
+      } else {
+        empty.style.display = 'none';
+      }
+    }
+    const status = el('gbStatus');
+    if(status) status.textContent = gbStatusText();
+    const submit = el('gbSubmit');
+    if(submit){
+      submit.disabled = gbSending;
+      submit.textContent = gbSending ? t('Wird eingetragen … ♡', 'Signing … ♡') : submit.dataset[lang];
+    }
     document.querySelectorAll('.gb-color').forEach(function(b){
       const n = gbColorName(b.dataset.color);
       b.setAttribute('aria-label', n);
@@ -829,47 +907,67 @@
     if(label) label.textContent = gbColorName(gbColor);
     gbEntries.forEach(function(entry){
       const card = document.createElement('article');
-      card.className = 'gb-entry' + (entry.id === newId ? ' pop' : '');
+      card.className = 'gb-entry' + (entry === newEntry ? ' pop' : '');
       const head = document.createElement('div'); head.className = 'gb-head';
       const heart = document.createElement('span'); heart.className = 'gb-heart'; heart.textContent = '♥';
-      const entryColor = GB_COLORS.indexOf(entry.color) >= 0 ? entry.color : '#c9184a';
-      if(entryColor === 'rainbow') heart.classList.add('gb-rainbow');
-      else heart.style.color = entryColor;
+      if(entry.color === 'rainbow') heart.classList.add('gb-rainbow');
+      else heart.style.color = entry.color;
       const name = document.createElement('span'); name.className = 'gb-name'; name.textContent = entry.name;
       head.appendChild(heart); head.appendChild(name);
       const msg = document.createElement('p'); msg.className = 'gb-msg'; msg.textContent = entry.msg;
       const foot = document.createElement('div'); foot.className = 'gb-foot';
       const date = document.createElement('span'); date.className = 'gb-date';
       date.textContent = new Date(entry.ts || Date.now()).toLocaleDateString(lang==='de' ? 'de-DE' : 'en-GB', { day:'2-digit', month:'2-digit', year:'numeric' });
-      const del = document.createElement('button');
-      del.type = 'button'; del.className = 'gb-del'; del.textContent = '✕';
-      del.setAttribute('aria-label', t('Eintrag löschen','Delete entry'));
-      del.title = t('Eintrag löschen','Delete entry');
-      del.addEventListener('click', function(){
-        gbEntries = gbEntries.filter(function(e){ return e.id !== entry.id; });
-        saveGuestbook(); renderGuestbook();
-      });
-      foot.appendChild(date); foot.appendChild(del);
+      foot.appendChild(date);
       card.appendChild(head); card.appendChild(msg); card.appendChild(foot);
       grid.appendChild(card);
     });
   }
   function addGuestbookEntry(){
-    const nameInput = el('gbName'), msgInput = el('gbMsg');
+    if(gbSending) return;
+    const nameInput = el('gbName'), msgInput = el('gbMsg'), honey = el('gbHoney');
     const name = (nameInput.value || '').trim().slice(0,30);
     const msg = (msgInput.value || '').trim().slice(0,220);
+    if(honey && honey.value){ /* Bot-Falle: still so tun, als hätte es geklappt */
+      msgInput.value = ''; updateGbCount();
+      gbStatus = 'thanks'; renderGuestbook();
+      return;
+    }
     if(!name){ nameInput.focus(); nameInput.placeholder = t('Bitte erst deinen Namen eintragen ♡','Please enter your name first ♡'); return; }
     if(!msg){ msgInput.focus(); msgInput.placeholder = t('Bitte erst eine Nachricht schreiben ♡','Please write a message first ♡'); return; }
-    const entry = { id: Date.now() + '-' + Math.random().toString(36).slice(2,7), name:name, msg:msg, color:gbColor, ts:Date.now() };
-    gbEntries.unshift(entry);
-    gbEntries = gbEntries.slice(0,60);
-    saveGuestbook();
-    renderGuestbook(entry.id);
-    msgInput.value = '';
-    updateGbCount();
-    confettiBurst(el('gbSubmit'));
+    const last = parseInt(lsGet('mickaGuestbookLast') || '0', 10) || 0;
+    if(Date.now() - last < 30000){ gbStatus = 'wait'; renderGuestbook(); return; }
+    gbSending = true;
+    gbStatus = '';
+    renderGuestbook();
+    fetch(GB_URL + '/rest/v1/guestbook', {
+      method: 'POST',
+      headers: gbHeaders({ 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+      body: JSON.stringify({ name: name, message: msg, color: GB_COLOR_IDS[gbColor] || 'dark-red' })
+    }).then(function(res){
+      if(!res.ok) throw new Error('insert failed');
+      return res.json();
+    }).then(function(rows){
+      const row = Array.isArray(rows) && rows[0] ? rows[0] : { name: name, message: msg, color: GB_COLOR_IDS[gbColor], created_at: new Date().toISOString() };
+      const entry = gbNormalize(row);
+      gbEntries.unshift(entry);
+      gbEntries = gbEntries.slice(0, 60);
+      gbState = 'ready';
+      lsSet('mickaGuestbookLast', String(Date.now()));
+      msgInput.value = '';
+      updateGbCount();
+      gbStatus = 'thanks';
+      gbSending = false;
+      renderGuestbook(entry);
+      confettiBurst(el('gbSubmit'));
+    }).catch(function(){
+      gbSending = false;
+      gbStatus = 'error';
+      renderGuestbook();
+    });
   }
   el('gbMsg').addEventListener('input', updateGbCount);
+  loadGuestbook();
 
   /* Fang die Herzchen */
   let heartScore=0, heartTimeLeft=30, heartRunning=false, heartSpawnTimer=null, heartClockTimer=null;

@@ -87,6 +87,24 @@
   .signed-box.show{display:block;animation:popIn .35s ease}
   @keyframes popIn{from{transform:scale(.92) rotate(-1.5deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
   .signed-box .sig-name{color:var(--cyan)}
+  .tos-status{font-weight:700;color:var(--cyan)}
+  .tos-status:empty{display:none}
+  #tosSubmit:disabled{opacity:.65;cursor:wait;transform:none}
+  .tos-sigs{margin-top:24px;border-top:2px dotted #ffffff2e;padding-top:18px}
+  .tos-sigs-title{margin:0 0 14px;text-align:center}
+  .tos-sig-list{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .tos-sig{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:2px dashed #ffffff38;background:#ffffff10;box-shadow:2px 3px 0 #081638;max-width:100%}
+  .tos-sig:nth-child(odd){transform:rotate(-1deg)}.tos-sig:nth-child(even){transform:rotate(1deg)}
+  .tos-sig.pop{animation:popIn .35s ease}
+  .tos-sig-heart{font-size:19px;line-height:1;text-shadow:0 0 8px currentColor}
+  .tos-sig:nth-child(5n+1) .tos-sig-heart{color:#c9184a}
+  .tos-sig:nth-child(5n+2) .tos-sig-heart{color:#22d3ee}
+  .tos-sig:nth-child(5n+3) .tos-sig-heart{color:#ff6b9d}
+  .tos-sig:nth-child(5n+4) .tos-sig-heart{color:#a855f7}
+  .tos-sig:nth-child(5n+5) .tos-sig-heart{color:#facc15}
+  .tos-sig-name{font-family:'Fredoka',sans-serif;font-weight:600;overflow-wrap:anywhere}
+  .tos-sig-date{color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap}
+  .tos-sigs-empty{text-align:center;color:var(--muted);font-weight:700;margin:4px 0 0}
   .game-card{transform:none!important}.game-card:hover{transform:none!important}
   .hud{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
   .hud>span{padding:6px 12px;border-radius:999px;border:2px dashed #ffffff38;background:#ffffff10;font-weight:700;font-size:14px}
@@ -388,10 +406,17 @@
       <div class="sign-row">
         <label for="tosName" data-de="Dein Name ♡" data-en="Your name ♡">Dein Name ♡</label>
         <input id="tosName" type="text" maxlength="40" autocomplete="off" data-de-ph="Hier unterschreiben …" data-en-ph="Sign here …" placeholder="Hier unterschreiben …">
-        <button class="btn" type="button" onclick="signTos()" data-de="TOS akzeptieren ♡" data-en="Accept the TOS ♡">TOS akzeptieren ♡</button>
+        <button class="btn" type="button" id="tosSubmit" onclick="signTos()" data-de="TOS akzeptieren ♡" data-en="Accept the TOS ♡">TOS akzeptieren ♡</button>
       </div>
-      <p class="note" data-de="Deine Unterschrift bleibt nur in deinem Browser gespeichert." data-en="Your signature is only stored in your browser.">Deine Unterschrift bleibt nur in deinem Browser gespeichert.</p>
+      <p class="note" data-de="Deine Unterschrift ist für alle Besucherinnen und Besucher dieser Seite sichtbar. ♡" data-en="Your signature will be visible to everyone who visits this page. ♡">Deine Unterschrift ist für alle Besucherinnen und Besucher dieser Seite sichtbar. ♡</p>
+      <p class="note tos-status" id="tosStatus" role="status" aria-live="polite"></p>
+      <div class="gb-honey" aria-hidden="true"><label>Website<input id="tosHoney" type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="signed-box" id="tosSigned" aria-live="polite"></div>
+      <div class="tos-sigs">
+        <h3 class="tos-sigs-title" id="tosSigsTitle">Haben schon bestätigt ♡</h3>
+        <div class="tos-sig-list" id="tosSigsList"></div>
+        <p class="tos-sigs-empty" id="tosSigsEmpty">Bestätigungen werden geladen … ♡</p>
+      </div>
     </div>
   </section>
 
@@ -764,8 +789,16 @@
     }
   }
 
-  /* TOS Unterschrift (nur lokal) */
+  /* Supabase ♡ (gemeinsame Datenbank für TOS-Bestätigungen + Gästebuch) */
+  const GB_URL = 'https://ffgnzhcpfcuagslzzfun.supabase.co';
+  const GB_KEY = 'sb_publishable_reRCFJ7kElMWpz73oanDFg_WvD8X1pw';
+
+  /* TOS Unterschrift ♡ (gemeinsam für alle Besucher) */
   let tosSignedName = lsGet('mickaTosName') || '';
+  let tosSigs = [];
+  let tosSigsState = 'loading'; /* loading | ready | error */
+  let tosStatus = ''; /* '' | error | wait | already */
+  let tosSending = false;
   function renderSigned(){
     const box = el('tosSigned'); if(!box) return;
     box.textContent = '';
@@ -777,20 +810,125 @@
     box.classList.add('show');
     const input = el('tosName'); if(input && !input.value) input.value = tosSignedName;
   }
+  function tosStatusText(){
+    if(tosStatus === 'error') return t('Oh nein, das Bestätigen hat gerade nicht geklappt. Versuch es bitte gleich nochmal. ♡', 'Oh no, signing did not work just now. Please try again in a moment. ♡');
+    if(tosStatus === 'already') return t('Du hast die TOS schon bestätigt ♡ Dein Name steht schon in der Liste unten.', 'You already signed the TOS ♡ Your name is already on the list below.');
+    if(tosStatus === 'wait'){
+      const last = parseInt(lsGet('mickaTosLast') || '0', 10) || 0;
+      const secs = Math.max(1, Math.ceil((30000 - (Date.now() - last)) / 1000));
+      return t('Bitte warte noch ' + secs + ' Sekunden, bevor du dich nochmal einträgst. ♡', 'Please wait ' + secs + ' more seconds before signing again. ♡');
+    }
+    return '';
+  }
+  function renderTosSigs(newEntry){
+    const list = el('tosSigsList'), empty = el('tosSigsEmpty'), title = el('tosSigsTitle');
+    if(!list) return;
+    if(title) title.textContent = t('Haben schon bestätigt ♡', 'Already signed ♡') + (tosSigsState === 'ready' ? ' (' + tosSigs.length + ')' : '');
+    list.textContent = '';
+    if(empty){
+      if(tosSigsState === 'loading'){
+        empty.style.display = '';
+        empty.textContent = t('Bestätigungen werden geladen … ♡', 'Loading signatures … ♡');
+      } else if(tosSigsState === 'error'){
+        empty.style.display = '';
+        empty.textContent = t('Oh nein, die Liste konnte gerade nicht geladen werden. Lade die Seite bitte einmal neu. ♡', 'Oh no, the list could not be loaded right now. Please reload the page. ♡');
+      } else if(!tosSigs.length){
+        empty.style.display = '';
+        empty.textContent = t('Noch niemand — sei die erste Person! ♡', 'Nobody yet — be the first person! ♡');
+      } else {
+        empty.style.display = 'none';
+      }
+    }
+    const status = el('tosStatus');
+    if(status) status.textContent = tosStatusText();
+    const submit = el('tosSubmit');
+    if(submit){
+      submit.disabled = tosSending;
+      submit.textContent = tosSending ? t('Wird bestätigt … ♡', 'Signing … ♡') : submit.dataset[lang];
+    }
+    tosSigs.forEach(function(entry){
+      const chip = document.createElement('span');
+      chip.className = 'tos-sig' + (entry === newEntry ? ' pop' : '');
+      const heart = document.createElement('span'); heart.className = 'tos-sig-heart'; heart.textContent = '♥';
+      const name = document.createElement('span'); name.className = 'tos-sig-name'; name.textContent = entry.name;
+      const date = document.createElement('span'); date.className = 'tos-sig-date';
+      date.textContent = new Date(entry.ts || Date.now()).toLocaleDateString(lang==='de' ? 'de-DE' : 'en-GB', { day:'2-digit', month:'2-digit', year:'numeric' });
+      chip.appendChild(heart); chip.appendChild(name); chip.appendChild(date);
+      list.appendChild(chip);
+    });
+  }
+  function loadTosSignatures(){
+    tosSigsState = 'loading';
+    renderTosSigs();
+    fetch(GB_URL + '/rest/v1/tos_signatures?select=name,created_at&order=created_at.desc&limit=100', {
+      headers: { 'apikey': GB_KEY, 'Authorization': 'Bearer ' + GB_KEY }
+    }).then(function(res){
+      if(!res.ok) throw new Error('load failed');
+      return res.json();
+    }).then(function(rows){
+      tosSigs = (Array.isArray(rows) ? rows : [])
+        .filter(function(r){ return r && typeof r.name === 'string'; })
+        .map(function(r){ return { name: r.name, ts: Date.parse(r.created_at) || Date.now() }; })
+        .slice(0, 100);
+      tosSigsState = 'ready';
+      renderTosSigs();
+    }).catch(function(){
+      tosSigsState = 'error';
+      renderTosSigs();
+    });
+  }
   function signTos(){
-    const input = el('tosName');
-    const name = (input.value || '').trim();
+    if(tosSending) return;
+    const input = el('tosName'), honey = el('tosHoney');
+    const name = (input.value || '').trim().slice(0,40);
+    if(honey && honey.value){ /* Bot-Falle: still so tun, als hätte es geklappt */
+      if(name){ tosSignedName = name; renderSigned(); }
+      confettiRain();
+      return;
+    }
     if(!name){ input.focus(); input.placeholder = t('Bitte erst deinen Namen eintragen ♡','Please enter your name first ♡'); return; }
-    tosSignedName = name.slice(0,40);
-    lsSet('mickaTosName', tosSignedName);
-    renderSigned();
-    confettiRain();
+    if(lsGet('mickaTosPosted')){ /* pro Browser nur einmal bestätigen ♡ */
+      tosStatus = 'already';
+      renderSigned();
+      renderTosSigs();
+      return;
+    }
+    const last = parseInt(lsGet('mickaTosLast') || '0', 10) || 0;
+    if(Date.now() - last < 30000){ tosStatus = 'wait'; renderTosSigs(); return; }
+    tosSending = true;
+    tosStatus = '';
+    renderTosSigs();
+    fetch(GB_URL + '/rest/v1/tos_signatures', {
+      method: 'POST',
+      headers: { 'apikey': GB_KEY, 'Authorization': 'Bearer ' + GB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: JSON.stringify({ name: name })
+    }).then(function(res){
+      if(!res.ok) throw new Error('insert failed');
+      return res.json();
+    }).then(function(rows){
+      const row = Array.isArray(rows) && rows[0] ? rows[0] : { name: name, created_at: new Date().toISOString() };
+      const entry = { name: String(row.name || name), ts: Date.parse(row.created_at) || Date.now() };
+      tosSigs.unshift(entry);
+      tosSigs = tosSigs.slice(0, 100);
+      tosSigsState = 'ready';
+      tosSignedName = entry.name;
+      lsSet('mickaTosName', tosSignedName);
+      lsSet('mickaTosPosted', '1');
+      lsSet('mickaTosLast', String(Date.now()));
+      tosSending = false;
+      renderSigned();
+      renderTosSigs(entry);
+      confettiRain();
+    }).catch(function(){
+      tosSending = false;
+      tosStatus = 'error';
+      renderTosSigs();
+    });
   }
   el('tosName').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); signTos(); } });
+  loadTosSignatures();
 
   /* Gästebuch ♡ (gemeinsam für alle Besucher) */
-  const GB_URL = 'https://ffgnzhcpfcuagslzzfun.supabase.co';
-  const GB_KEY = 'sb_publishable_reRCFJ7kElMWpz73oanDFg_WvD8X1pw';
   const GB_COLORS = ['#c9184a','#22d3ee','#3b82f6','#ff6b9d','#a855f7','#ffffff','#34d399','#facc15','#fb923c','rainbow'];
   const GB_COLOR_IDS = {
     '#c9184a':'dark-red', '#22d3ee':'cyan', '#3b82f6':'dark-blue', '#ff6b9d':'pink',
@@ -1228,7 +1366,7 @@
 
   function updateDynamicTexts(){
     document.querySelectorAll('[data-de-ph]').forEach(function(elm){ elm.placeholder = elm.dataset[lang+'Ph']; });
-    renderSigned(); updateHeartBtn(); updateTetrisPauseBtn(); updateLightboxTexts(); renderGuestbook(); updateGbCount();
+    renderSigned(); renderTosSigs(); updateHeartBtn(); updateTetrisPauseBtn(); updateLightboxTexts(); renderGuestbook(); updateGbCount();
   }
 
   /* Lightbox ♡ (alle Fotos, ohne Salt-Chibi) */

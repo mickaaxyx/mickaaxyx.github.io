@@ -251,7 +251,7 @@
   .kitten{position:absolute;z-index:4;padding:0;border:0;background:none;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;transform:rotate(var(--kr,0deg))}
   .kitten:focus-visible{outline:3px dashed var(--cyan);outline-offset:3px;border-radius:50%}
   .kitten-inner{display:block;position:relative;transition:transform .22s}
-  .kitten svg{width:100%;height:auto;display:block;filter:saturate(.82) brightness(.95) drop-shadow(2px 3px 0 #081638);transition:filter .3s}
+  .kitten svg{width:100%;height:auto;display:block;filter:drop-shadow(2px 3px 0 #081638);transition:filter .3s}
   .kitten:hover .kitten-inner,.kitten:focus-visible .kitten-inner{transform:scale(1.15) rotate(-4deg)}
   .kitten.found svg{filter:drop-shadow(2px 3px 0 #081638) drop-shadow(0 0 9px #c9184a88)}
   .kitten.hop .kitten-inner{animation:kittenHop .55s ease}
@@ -1507,16 +1507,16 @@
 
   /* Versteckte Chibi-Kätzchen ♡ (10 Stück, miauen beim Finden) */
   const KITTEN_VARIANTS = [
-    { fur:'#274b9f', dark:'#16295e', bow:'#c9184a', eyeL:'#22d3ee', eyeR:'#a855f7' },
-    { fur:'#1d3f8f', dark:'#12265a', bow:'#22d3ee', eyeL:'#a855f7', eyeR:'#22d3ee' },
-    { fur:'#2b5cb8', dark:'#1d3f8f', bow:'#ff6b9d', eyeL:'#22d3ee', eyeR:'#22d3ee' },
-    { fur:'#24407e', dark:'#101f45', bow:'#facc15', eyeL:'#22d3ee', eyeR:'#c9184a' },
-    { fur:'#3b6fd4', dark:'#24407e', bow:'#c9184a', eyeL:'#a855f7', eyeR:'#ff6b9d' },
-    { fur:'#1d3f8f', dark:'#0d1d42', bow:'#a855f7', eyeL:'#22d3ee', eyeR:'#a855f7' },
-    { fur:'#274b9f', dark:'#16295e', bow:'#22d3ee', eyeL:'#ff6b9d', eyeR:'#22d3ee' },
-    { fur:'#16295e', dark:'#0a1736', bow:'#ff6b9d', eyeL:'#22d3ee', eyeR:'#a855f7' },
-    { fur:'#2b5cb8', dark:'#16295e', bow:'#c9184a', eyeL:'#a855f7', eyeR:'#a855f7' },
-    { fur:'#24407e', dark:'#12265a', bow:'#22d3ee', eyeL:'#22d3ee', eyeR:'#ff6b9d' }
+    { fur:'#274b9f', dark:'#16295e', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#1d3f8f', dark:'#12265a', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#2b5cb8', dark:'#1d3f8f', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#24407e', dark:'#101f45', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#2f63c4', dark:'#1d3f8f', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#1d3f8f', dark:'#0d1d42', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#274b9f', dark:'#16295e', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#1a3575', dark:'#0a1736', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#2b5cb8', dark:'#16295e', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' },
+    { fur:'#24407e', dark:'#12265a', bow:'#ffffff', eyeL:'#0284c7', eyeR:'#581c87' }
   ];
   /* Je ein Kätzchen pro Bereich, halb versteckt an Kartenrändern ♡ */
   const KITTEN_SPOTS = [
@@ -1540,40 +1540,77 @@
   const kittenBtns = [];
 
   function kittenSvg(v){
-    return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
-      + '<path d="M47 54 Q61 52 58 38" fill="none" stroke="' + v.dark + '" stroke-width="7" stroke-linecap="round"/>'
-      + '<circle cx="58" cy="36" r="4" fill="#c9184a" stroke="#fff" stroke-width="2"/>'
-      + '<ellipse cx="32" cy="51" rx="15" ry="11" fill="' + v.fur + '" stroke="#fff" stroke-width="3" paint-order="stroke"/>'
-      + '<ellipse cx="32" cy="54" rx="8" ry="6" fill="#dbeafe" opacity=".85"/>'
-      + '<ellipse cx="23" cy="59.5" rx="5" ry="3.4" fill="#fff" stroke="#dbeafe" stroke-width="1.5"/>'
-      + '<ellipse cx="41" cy="59.5" rx="5" ry="3.4" fill="#fff" stroke="#dbeafe" stroke-width="1.5"/>'
-      + '<polygon points="15,24 11,7 27,14" fill="' + v.fur + '" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>'
-      + '<polygon points="49,24 53,7 37,14" fill="' + v.fur + '" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>'
-      + '<polygon points="16,20 14,11 23,15" fill="#c9184a" opacity=".85"/>'
-      + '<polygon points="48,20 50,11 41,15" fill="#c9184a" opacity=".85"/>'
-      + '<circle cx="32" cy="31" r="19" fill="' + v.fur + '" stroke="#fff" stroke-width="3" paint-order="stroke"/>'
-      + '<path d="M14 27 Q18 13 32 12 Q46 13 50 27 Q43 19 38 24 Q34 17 29 23 Q23 17 19 24 Q16 20 14 27 Z" fill="' + v.dark + '"/>'
-      + '<path d="M40 14 Q44 18 43 24 Q41 19 38.5 16 Z" fill="#c9184a"/>'
-      + '<ellipse cx="32" cy="38" rx="9.5" ry="6.5" fill="#eef4ff"/>'
-      + '<ellipse cx="18.5" cy="36" rx="3.4" ry="2.2" fill="#ff6b9d" opacity=".55"/>'
-      + '<ellipse cx="45.5" cy="36" rx="3.4" ry="2.2" fill="#ff6b9d" opacity=".55"/>'
-      + '<ellipse cx="24.5" cy="31" rx="3.3" ry="4.8" fill="' + v.eyeL + '"/>'
-      + '<ellipse cx="39.5" cy="31" rx="3.3" ry="4.8" fill="' + v.eyeR + '"/>'
-      + '<ellipse cx="24.5" cy="32" rx="1.5" ry="2.6" fill="#0b1e3a" opacity=".85"/>'
-      + '<ellipse cx="39.5" cy="32" rx="1.5" ry="2.6" fill="#0b1e3a" opacity=".85"/>'
-      + '<circle cx="23.4" cy="29" r="1.2" fill="#fff"/>'
-      + '<circle cx="38.4" cy="29" r="1.2" fill="#fff"/>'
-      + '<circle cx="20" cy="34.6" r=".7" fill="#93c5fd"/><circle cx="22.4" cy="36.2" r=".7" fill="#93c5fd"/>'
-      + '<circle cx="44" cy="34.6" r=".7" fill="#93c5fd"/><circle cx="41.6" cy="36.2" r=".7" fill="#93c5fd"/>'
-      + '<path d="M32 38.2 C29.8 36.4 30.6 34.2 32 35.4 C33.4 34.2 34.2 36.4 32 38.2 Z" fill="#c9184a"/>'
-      + '<path d="M32 38.4 Q30 40.4 27.8 39.4 M32 38.4 Q34 40.4 36.2 39.4" fill="none" stroke="#8f0f26" stroke-width="1.6" stroke-linecap="round"/>'
-      + '<path d="M13 35 L5.5 33.5 M13.5 38.5 L6.5 39.5 M51 35 L58.5 33.5 M50.5 38.5 L57.5 39.5" stroke="#dbeafe" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>'
-      + '<path d="M32 50.5 C28.6 47.6 29.8 44.6 32 46.2 C34.2 44.6 35.4 47.6 32 50.5 Z" fill="#c9184a" stroke="#fff" stroke-width="1.4"/>'
-      + '<g transform="translate(48 12) rotate(18)">'
-      + '<polygon points="-1,0 -8,-4.5 -8,4.5" fill="' + v.bow + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/>'
-      + '<polygon points="1,0 8,-4.5 8,4.5" fill="' + v.bow + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/>'
-      + '<circle r="2.6" fill="' + v.bow + '" stroke="#fff" stroke-width="1.6"/>'
-      + '</g></svg>';
+    /* Wie Salt ♡ lange dunkelblaue Haare mit dunkelroten Strähnen, weiße Schleifen,
+       Heterochromie mit Herz-Pupillen, Sommersprossen, Fangzähnchen,
+       schwarzes Halsband mit rotem Herz, flauschiger Schwanz */
+    function bow(x, rot){
+      return '<g transform="translate(' + x + ' 14.5) rotate(' + rot + ')">'
+        + '<polygon points="-1.6,1.8 -4.2,8 -0.8,6" fill="#e6ecff" stroke="#b9c6f2" stroke-width="1.2" stroke-linejoin="round"/>'
+        + '<polygon points="1.6,1.8 4.2,8 0.8,6" fill="#e6ecff" stroke="#b9c6f2" stroke-width="1.2" stroke-linejoin="round"/>'
+        + '<ellipse cx="-4.4" cy="-0.6" rx="4.6" ry="3.1" transform="rotate(-24 -4.4 -0.6)" fill="' + v.bow + '" stroke="#b9c6f2" stroke-width="1.4"/>'
+        + '<ellipse cx="4.4" cy="-0.6" rx="4.6" ry="3.1" transform="rotate(24 4.4 -0.6)" fill="' + v.bow + '" stroke="#b9c6f2" stroke-width="1.4"/>'
+        + '<circle r="2.1" fill="' + v.bow + '" stroke="#b9c6f2" stroke-width="1.3"/></g>';
+    }
+    return '<svg viewBox="-4 -2 72 68" aria-hidden="true" focusable="false">'
+      /* Lange Haare hinten, an beiden Seiten bis ganz nach unten */
+      + '<path d="M16 20 Q6.5 33 9.5 47 Q7.5 56 12.5 62.5 Q14.5 56.5 17.5 60.5 Q20 49 18.5 36 Q17.5 26 19.5 20 Z" fill="' + v.dark + '" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<path d="M48 20 Q57.5 33 54.5 47 Q56.5 56 51.5 62.5 Q49.5 56.5 46.5 60.5 Q44 49 45.5 36 Q46.5 26 44.5 20 Z" fill="' + v.dark + '" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<path d="M13.5 30 Q11 44 13.5 56" fill="none" stroke="#8f0f26" stroke-width="1.7" stroke-linecap="round"/>'
+      + '<path d="M50.5 30 Q53 44 50.5 56" fill="none" stroke="#8f0f26" stroke-width="1.7" stroke-linecap="round"/>'
+      /* Flauschiger dunkler Schwanz */
+      + '<path d="M44 55 Q61 55.5 60 39 Q59.5 30 52 28.5" fill="none" stroke="#fff" stroke-width="11.5" stroke-linecap="round"/>'
+      + '<path d="M44 55 Q61 55.5 60 39 Q59.5 30 52 28.5" fill="none" stroke="#2a4176" stroke-width="9" stroke-linecap="round"/>'
+      + '<path d="M47 52 Q57.5 50.5 57 39.5" fill="none" stroke="#49639f" stroke-width="3" stroke-linecap="round" opacity=".85"/>'
+      + '<path d="M53 30.5 l3.2-2.6 M56.5 36.5 l3.8-1.4 M57 44.5 l3.8.2" stroke="#2a4176" stroke-width="2" stroke-linecap="round"/>'
+      /* Weißer Wintermantel mit Fellbesatz + bordeauxrote Pfötchen */
+      + '<ellipse cx="32" cy="55.5" rx="14.5" ry="8.5" fill="#ffffff" stroke="#c7d6f5" stroke-width="2.4" paint-order="stroke"/>'
+      + '<path d="M32 49 L32 61" stroke="#b9c6f2" stroke-width="1.8" stroke-linecap="round"/>'
+      + '<path d="M19.5 58.5 Q32 63.5 44.5 58.5" fill="none" stroke="#e6ecff" stroke-width="3.4" stroke-linecap="round"/>'
+      + '<ellipse cx="23.5" cy="61.5" rx="5" ry="3" fill="#7f1d2d" stroke="#fff" stroke-width="1.8" paint-order="stroke"/>'
+      + '<ellipse cx="40.5" cy="61.5" rx="5" ry="3" fill="#7f1d2d" stroke="#fff" stroke-width="1.8" paint-order="stroke"/>'
+      /* Flauschige Maine-Coon-Ohren mit Haarbüscheln */
+      + '<polygon points="16,23 9.5,4 13.5,8.5 14.5,2.5 19.5,10 26.5,13.5" fill="' + v.fur + '" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<polygon points="48,23 54.5,4 50.5,8.5 49.5,2.5 44.5,10 37.5,13.5" fill="' + v.fur + '" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<polygon points="16.5,19.5 13.5,9.5 22,14" fill="#7f1d3d" opacity=".65"/>'
+      + '<polygon points="47.5,19.5 50.5,9.5 42,14" fill="#7f1d3d" opacity=".65"/>'
+      /* Kopf */
+      + '<circle cx="32" cy="30" r="18.5" fill="' + v.fur + '" stroke="#fff" stroke-width="3" paint-order="stroke"/>'
+      /* Pony mit dunkelroter Strähne + Ahoge */
+      + '<path d="M32 11.5 Q32.8 5.8 38.5 6.2" fill="none" stroke="' + v.dark + '" stroke-width="1.8" stroke-linecap="round"/>'
+      + '<path d="M13.8 28 Q14.5 11.8 32 11.3 Q49.5 11.8 50.2 28 Q45 18.8 40 25 Q36 16.8 31 24 Q26 16.3 21 24 Q16.5 18.8 13.8 28 Z" fill="' + v.dark + '"/>'
+      + '<path d="M21.5 13.6 Q19.3 19.5 20.2 25.5 Q22.8 19.6 24.4 14.6 Z" fill="#8f0f26"/>'
+      + '<path d="M42.5 13.6 Q44.7 19.5 43.8 25.5 Q41.2 19.6 39.6 14.6 Z" fill="#8f0f26" opacity=".85"/>'
+      /* Lange Haarsträhnen vorne über den Wangen */
+      + '<path d="M15 23 Q10.8 36 13.8 47 Q11.8 54.5 16 59.5 Q17.8 53.5 19.8 57 Q21 44 19.2 32 Q18.2 26.5 19.2 22.5 Z" fill="' + v.dark + '" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<path d="M49 23 Q53.2 36 50.2 47 Q52.2 54.5 48 59.5 Q46.2 53.5 44.2 57 Q43 44 44.8 32 Q45.8 26.5 44.8 22.5 Z" fill="' + v.dark + '" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke"/>'
+      + '<path d="M16 30 Q14.2 42 16 52" fill="none" stroke="#a4133c" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<path d="M48 30 Q49.8 42 48 52" fill="none" stroke="#a4133c" stroke-width="1.5" stroke-linecap="round"/>'
+      /* Schnäuzchen + Wangenröte */
+      + '<ellipse cx="32" cy="37.8" rx="9.2" ry="6.2" fill="#eef4ff"/>'
+      + '<ellipse cx="21.5" cy="36" rx="3.2" ry="2" fill="#ff6b9d" opacity=".5"/>'
+      + '<ellipse cx="42.5" cy="36" rx="3.2" ry="2" fill="#ff6b9d" opacity=".5"/>'
+      /* Heterochromie: cyan-blau + dunkellila, leuchtend cyane Herz-Pupillen */
+      + '<ellipse cx="24.5" cy="30.5" rx="3.7" ry="5.1" fill="' + v.eyeL + '" stroke="#0b1e3a" stroke-width=".9"/>'
+      + '<ellipse cx="39.5" cy="30.5" rx="3.7" ry="5.1" fill="' + v.eyeR + '" stroke="#0b1e3a" stroke-width=".9"/>'
+      + '<path d="M24.5 33.2 C21.7 31 22.5 27.9 24.5 29.3 C26.5 27.9 27.3 31 24.5 33.2 Z" fill="#22d3ee" stroke="#e0fbff" stroke-width=".7"/>'
+      + '<path d="M39.5 33.2 C36.7 31 37.5 27.9 39.5 29.3 C41.5 27.9 42.3 31 39.5 33.2 Z" fill="#22d3ee" stroke="#e0fbff" stroke-width=".7"/>'
+      + '<circle cx="23.2" cy="27.6" r="1.15" fill="#fff"/>'
+      + '<circle cx="38.2" cy="27.6" r="1.15" fill="#fff"/>'
+      /* Sommersprossen über Nase und Wangen */
+      + '<g fill="#c96f52"><circle cx="26" cy="36.5" r=".55"/><circle cx="28.3" cy="37.1" r=".55"/><circle cx="30.4" cy="36.3" r=".55"/>'
+      + '<circle cx="33.6" cy="36.3" r=".55"/><circle cx="35.7" cy="37.1" r=".55"/><circle cx="38" cy="36.5" r=".55"/></g>'
+      /* Herz-Näschen, offenes Lächeln mit kleinen Fangzähnchen */
+      + '<path d="M32 38.4 C29.9 36.7 30.6 34.7 32 35.8 C33.4 34.7 34.1 36.7 32 38.4 Z" fill="#c9184a"/>'
+      + '<path d="M27.9 39.4 Q32 43.8 36.1 39.4 Q32 41.3 27.9 39.4 Z" fill="#8f0f26"/>'
+      + '<polygon points="29,39.8 30.9,40.1 29.9,42.5" fill="#fff"/>'
+      + '<polygon points="33.1,40.1 35,39.8 34.1,42.5" fill="#fff"/>'
+      /* Schwarzes Halsband mit rotem Herzanhänger */
+      + '<path d="M22.8 43.4 Q32 46.7 41.2 43.4 L41.2 46.9 Q32 50.2 22.8 46.9 Z" fill="#111827" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>'
+      + '<circle cx="26.5" cy="45.7" r=".85" fill="#cbd5e1"/><circle cx="37.5" cy="45.7" r=".85" fill="#cbd5e1"/>'
+      + '<path d="M32 56.4 C28.2 53.3 29.3 49.8 32 51.6 C34.7 49.8 35.8 53.3 32 56.4 Z" fill="#c9184a" stroke="#fff" stroke-width="1.4"/>'
+      /* Weiße Schleifen an beiden Ohren */
+      + bow(12.5, -16) + bow(51.5, 16)
+      + '</svg>';
   }
 
   /* Miau per WebAudio synthetisiert — keine Audiodatei nötig ♡ */

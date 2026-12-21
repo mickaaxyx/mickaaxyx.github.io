@@ -198,13 +198,38 @@
   .social-card .note{margin:0}
   .social-card .btn{margin-top:auto}
   .copy-msg{min-height:22px;font-weight:700;color:var(--cyan);margin:0}
+
+  /* Handy-Menü: ein-/ausklappbar ♡ */
+  .menu-btn{display:none}
+  @media(max-width:760px){
+    header{border-radius:0 0 22px 22px}
+    .bar{flex-wrap:wrap;padding:10px 14px;gap:8px 10px}
+    .logo{font-size:22px;order:1}
+    .lang{order:2;margin-left:auto;padding:2px}
+    .lang button{padding:7px 11px;min-height:36px}
+    .menu-btn{order:3;display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:50%;border:3px dashed #ffffff55;background:linear-gradient(135deg,var(--blue),var(--pink));color:#fff;cursor:pointer;box-shadow:0 4px 0 #5c0a1a;transition:transform .18s,box-shadow .18s;-webkit-tap-highlight-color:transparent}
+    .menu-btn:active{transform:translateY(2px) rotate(-3deg);box-shadow:0 2px 0 #5c0a1a}
+    .menu-btn:focus-visible{outline:3px dashed var(--cyan);outline-offset:3px}
+    .menu-lines{display:grid;gap:5px}
+    .menu-lines i{display:block;width:20px;height:3px;border-radius:999px;background:#fff;transition:transform .25s,opacity .2s}
+    header.menu-open .menu-lines i:nth-child(1){transform:translateY(8px) rotate(45deg)}
+    header.menu-open .menu-lines i:nth-child(2){opacity:0;transform:scaleX(.3)}
+    header.menu-open .menu-lines i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+    nav{order:4;display:none;flex-basis:100%;margin:2px 0 4px}
+    header.menu-open nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:#0d1d42e6;border:2px dashed #ffffff38;border-radius:26px 32px 24px 34px/30px 24px 34px 26px;box-shadow:4px 5px 0 #081638;animation:popIn .28s ease}
+    nav a{justify-content:center;text-align:center;min-height:46px;padding:10px 8px;background:#ffffff10;border:2px dashed #ffffff2e;color:var(--text)}
+    nav a:hover,nav a:active{transform:none;border-color:#22d3ee88;background:#ffffff1c}
+    nav a:last-child{grid-column:1/-1}
+    section{scroll-margin-top:80px}
+    main{padding-top:24px}
+  }
 </style>
 </head>
 <body>
 <div class="snow"></div>
-<header><div class="bar">
+<header id="siteHeader"><div class="bar">
   <div class="logo">~Micka<span>♡</span></div>
-  <nav>
+  <nav id="mainNav" aria-label="Hauptmenü / Main menu">
     <a href="#home" data-de="Start" data-en="Home">Start</a>
     <a href="#headset">Headset</a>
     <a href="#pc" data-de="PC & Spenden" data-en="PC & Donate">PC &amp; Spenden</a>
@@ -216,6 +241,7 @@
     <a href="#guestbook" data-de="Gästebuch ♡" data-en="Guestbook ♡">Gästebuch ♡</a>
   </nav>
   <div class="lang"><button id="btnDe" onclick="setLang('de')">DE</button><button id="btnEn" onclick="setLang('en')">EN</button></div>
+  <button class="menu-btn" id="menuBtn" type="button" aria-label="Menü öffnen / Open menu" aria-expanded="false" aria-controls="mainNav" onclick="toggleMenu()"><span class="menu-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
 </div></header>
 
 <main id="home">
@@ -519,6 +545,7 @@
     document.getElementById('btnDe').classList.toggle('on',l==='de');
     document.getElementById('btnEn').classList.toggle('on',l==='en');
     updateTrackerNote(); updateRelDays(); updateDynamicTexts();
+    setMenu(document.getElementById('siteHeader').classList.contains('menu-open'));
   }
   function updateRelDays(){ const d=Math.floor((new Date()-new Date('2026-08-27T00:00:00'))/86400000); document.getElementById('relDays').textContent = lang==='de' ? d+' Tage ♡' : d+' days ♡'; }
   function setTrackers(n){ document.body.classList.toggle('five',n===5);
@@ -531,6 +558,24 @@
       ? (five ? 'Mit 5. Tracker: zusätzlich mittig an der Brust' : 'Standard: Headset vorne · Hüfte links · beide Füße')
       : (five ? 'With 5th tracker: plus centre chest' : 'Standard: front of headset · left hip · both feet');
   }
+  /* ---------- Handy-Menü ein-/ausklappen ♡ ---------- */
+  function setMenu(open){
+    var header=document.getElementById('siteHeader'), btn=document.getElementById('menuBtn');
+    header.classList.toggle('menu-open',open);
+    btn.setAttribute('aria-expanded',open?'true':'false');
+    btn.setAttribute('aria-label', open
+      ? (lang==='de'?'Menü schließen':'Close menu')
+      : (lang==='de'?'Menü öffnen':'Open menu'));
+  }
+  function toggleMenu(){ setMenu(!document.getElementById('siteHeader').classList.contains('menu-open')); }
+  document.querySelectorAll('#mainNav a').forEach(function(a){ a.addEventListener('click',function(){ setMenu(false); }); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') setMenu(false); });
+  document.addEventListener('click',function(e){
+    var header=document.getElementById('siteHeader');
+    if(header.classList.contains('menu-open') && !header.contains(e.target)) setMenu(false);
+  });
+  window.addEventListener('resize',function(){ if(window.innerWidth>760) setMenu(false); });
+
   /* ---------- TOS & Spiele ♡ ---------- */
   function t(de,en){ return lang==='de' ? de : en; }
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
